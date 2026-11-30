@@ -242,6 +242,13 @@ body::after{content:"";position:fixed;inset:-35%;z-index:-1;pointer-events:none;
 @keyframes zout{to{opacity:0;transform:scale(.55)}}
 @media(prefers-reduced-motion:reduce){.node.new,.tree li.out{animation:none}}
 @media(min-width:701px){.pair .pol{width:214px;padding:7px 11px}.pol .m .ph{width:38px;height:38px;font-size:.9rem}.pol .m+.m{margin-top:2px;padding-top:5px}.pol .m small{font-size:.92rem}.nd{gap:4px}}
+/* ===== Fichas de pareja: descendencia en rejilla ordenada ===== */
+.uk{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;align-items:stretch;justify-content:center;padding:6px 0 10px}
+.uk .node{display:flex}
+.uk .pol{display:block;width:100%;padding:9px 12px;border-radius:18px;text-align:left;border-left:6px solid hsl(var(--h) 48% 52%)}
+.uk .pol .m small{overflow-wrap:normal;word-break:normal;hyphens:auto}
+.uk .pol .m .tx{flex:1}
+@media(max-width:520px){.uk{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
