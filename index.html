@@ -261,7 +261,7 @@ body::after{content:"";position:fixed;inset:-35%;z-index:-1;pointer-events:none;
   <button class="tab on" data-v="tree">🌳 Árbol</button><button class="tab" data-v="story">📜 Historia</button><button class="tab" data-v="time">⏳ Línea del tiempo</button><button class="tab" data-v="ev">📸 Eventos</button>
   <input id="q" type="search" placeholder="Buscar persona…" style="width:170px">
   <button id="zo">−</button><button id="zi">+</button><button id="zf" title="Ajustar a la pantalla">⤢</button>
-  <button id="ad" hidden>⚙️ Admin</button>
+  <button id="ad">🔒 Admin</button><button id="lk" hidden title="Cerrar la sesión de administrador">Salir</button>
 </div>
 <div id="app"></div>
 <footer id="ft"></footer>
@@ -590,7 +590,31 @@ function drawer(){
   if($("#ac"))$("#ac").onclick=()=>{location.hash="nuevo-"+p.id};
   if($("#rm"))$("#rm").onclick=async()=>{if(confirm("¿Eliminar a "+p.name+"?")){await col.doc(p.id).delete();location.hash=""}};
 }
-const OPEN_ADMIN=true; // Admin abierto a todos para enseñar el boceto. Poner false para cerrarlo.
+// ===== CONTRASEÑA DE ADMINISTRACIÓN =====
+// Si está vacío, la primera vez que se pulse «Admin» te pedirá crear una contraseña y te mostrará un código:
+// cópialo y pégalo aquí entre las comillas para que la contraseña quede fijada para todos los visitantes.
+const ADMIN_HASH="";
+let owner=false,unlocked=false;
+try{unlocked=sessionStorage.getItem("adm")==="1"}catch(e){}
+canEdit=unlocked;
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("blasco|"+s)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+const syncAd=()=>{$("#ad").textContent=canEdit?"⚙️ Admin":"🔒 Admin";$("#lk").hidden=!(unlocked&&!owner)};
+function setUnlocked(){unlocked=true;canEdit=true;try{sessionStorage.setItem("adm","1")}catch(e){}syncAd();render();drawer()}
+function lockAdmin(){unlocked=false;canEdit=owner;try{sessionStorage.removeItem("adm")}catch(e){}if(view==="admin"&&!canEdit)view="tree";syncAd();render();drawer()}
+async function askPwd(){
+  if(!(window.crypto&&crypto.subtle)){alert("Este navegador no permite comprobar contraseñas en esta página. Ábrela desde una dirección https.");return false}
+  if(!ADMIN_HASH){
+    const a=prompt("Aún no hay contraseña de administración.\nEscribe la que quieras usar (mínimo 6 caracteres):");
+    if(!a)return false;
+    if(a.length<6){alert("Es demasiado corta.");return false}
+    prompt("Contraseña creada. Para dejarla fijada, copia este código y pégalo en el archivo, en la línea  const ADMIN_HASH=\"\" :",await sha(a));
+    setUnlocked();return true
+  }
+  const a=prompt("Contraseña de administrador:");
+  if(a===null||a==="")return false;
+  if(await sha(a)===ADMIN_HASH){setUnlocked();return true}
+  alert("Contraseña incorrecta.");return false
+}
 const LOC={
  people:(id,d)=>{touch();people=people.filter(x=>x.id!==id);if(d)people.push({id,...d})},
  events:(id,d)=>{touch();evDb=evDb.filter(x=>x.id!==id);if(d)evDb.push({id,...d})},
@@ -741,7 +765,8 @@ document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{view=b.dataset.v;ren
 $("#q").oninput=e=>{q=e.target.value.trim().toLowerCase();render()};
 const setZ=()=>{const t=app.querySelector(".tree");if(t)t.style.setProperty("--z",zoom)};
 $("#zi").onclick=()=>{manual=true;zoom=Math.min(1.6,zoom+.12);setZ()};$("#zo").onclick=()=>{manual=true;zoom=Math.max(.25,zoom-.12);setZ()};$("#zf").onclick=()=>{manual=false;render()};
-$("#ad").onclick=()=>{view=view==="admin"?"tree":"admin";render()};
+$("#ad").onclick=async()=>{if(!canEdit&&!await askPwd())return;view=view==="admin"?"tree":"admin";render()};
+$("#lk").onclick=lockAdmin;
 $("#veil").onclick=()=>location.hash="";
 addEventListener("keydown",e=>{const o=$("#lb").classList.contains("on");if(e.key==="Escape"){if(o)lbClose();else location.hash=""}else if(o&&e.key==="ArrowLeft")lbShow(LB.i-1);else if(o&&e.key==="ArrowRight")lbShow(LB.i+1)});
 app.onclick=async e=>{
@@ -773,9 +798,10 @@ app.addEventListener("wheel",e=>{if((e.ctrlKey||e.metaKey)&&app.querySelector(".
 addEventListener("hashchange",()=>{formOpen=false;drawer()});
 applySite();render();drawer();
 (async()=>{
+  canEdit=false;
   try{const u=await claude.use("user");canEdit=(await u?.canEdit())??false}catch(e){}
   try{assets=await claude.use("assets")}catch(e){}
-  realEdit=canEdit&&!!assets;canEdit=realEdit||OPEN_ADMIN;$("#ad").hidden=!canEdit;
+  realEdit=canEdit&&!!assets;owner=realEdit;canEdit=owner||unlocked;syncAd();
   try{const db=await claude.use("db");if(db){dbh=db;col=db.collection("people");db.collection("events").onSnapshot(s=>{evDb=s.docs.map(x=>({id:x.id,...x.data()}));render()},()=>{});db.collection("stories").onSnapshot(s=>{stDb=s.docs.map(x=>({id:x.id,...x.data()}));render();if(!formOpen)drawer()},()=>{});db.doc("site/main").onSnapshot(s=>{site=mergeSite(s.exists?s.data():{});applySite()},()=>{});col.onSnapshot(s=>{
     const d=s.docs.map(x=>({id:x.id,...x.data()}));demo=!d.length;people=demo?DEMO:d;render();if(!formOpen)drawer();
   },()=>{})}}catch(e){}
